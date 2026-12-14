@@ -74,7 +74,7 @@ jobs:
         run: |
           mkdir npm-check && cd npm-check
           npm init -y >/dev/null
-          npm install --no-audit --no-fund @class-fnds/cdk-constructs@13.2.4
+          npm install --ignore-scripts --no-audit --no-fund @class-fnds/cdk-constructs@13.2.4
           npm ls @class-fnds/cdk-constructs
           # Public dependencies come from npmjs, ours from CodeArtifact.
           grep -q '"resolved": "https://${{ steps.codeartifact.outputs.registry-host }}/npm/fnds/@class-fnds/cdk-constructs' package-lock.json

@@ -91,13 +91,9 @@ AWS_PROFILE=collab-pipelines CODEARTIFACT_DURATION_SECONDS=43200 ./gh-action-set
 
 Re-run it when the token expires (at most every 12 hours).
 
-Any SSO profile works whose permission set allows `codeartifact:GetAuthorizationToken`, `codeartifact:GetRepositoryEndpoint`, `codeartifact:ReadFromRepository` and `sts:GetServiceBearerToken` (the domain and repository policies already admit every account in the Class and ClassEDU organizations).
+This needs an SSO permission set that allows `codeartifact:GetAuthorizationToken`, `codeartifact:GetRepositoryEndpoint`, `codeartifact:ReadFromRepository` and `sts:GetServiceBearerToken`. The domain and repository policies already admit every account in the Class and ClassEDU organizations.
 
-| Profile (permission set)            | Works | Checked |
-| ----------------------------------- | ----- | ------- |
-| `collab-pipelines` (PipelineAdmin)  | TBC   | TBC     |
-
-<!-- Fill in the table from the SSO permission-set check in PD-10217. -->
+Today only the admin roles in collab-pipelines (`Admin`, `PipelineAdmin`) are known to work, and most engineers don't have those. A read-only SSO role for all engineers is requested from DevOps in COPS-3669. Update the profile name above once it exists.
 
 ### npm and CodeArtifact
 
@@ -122,3 +118,7 @@ Merges to `main` are released by [svu](https://github.com/caarlos0/svu) from con
 - **Tag ruleset.** A repository ruleset blocks deleting `v*` tags and updating full-version tags. `v1` is also update-protected, because CodeBuild clones it unpinned; the CD job's identity is a bypass actor so it can still move `v1`.
 
 This repo is public: keep it free of secrets. Account IDs and role names are not secret.
+
+## License
+
+[MIT](LICENSE)
