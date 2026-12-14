@@ -1,0 +1,169 @@
+name: CD Workflow
+
+# Never add pull_request_target: this repo is public, and that event would
+# give fork PRs an OIDC token and write access.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+env:
+  GIT_AUTHOR_NAME: github-actions[bot]
+  GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+  GIT_COMMITTER_NAME: GitHub
+  GIT_COMMITTER_EMAIL: noreply@github.com
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: ShellCheck
+        run: shellcheck setup.sh
+
+      - name: Unit tests
+        run: make
+
+  # Real OIDC install against CodeArtifact. Fork PRs get no id-token, so they
+  # skip it. Set the repository variable CODEARTIFACT_INTEGRATION to true once
+  # the registry is deployed and holds cdk-constructs 13.2.4.
+  integration:
+    if: >-
+      vars.CODEARTIFACT_INTEGRATION == 'true' &&
+      (github.event_name == 'push' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup NodeJS
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+
+      - name: Run action
+        id: codeartifact
+        uses: ./
+
+      - name: No AWS credentials in the job environment
+        run: |
+          for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN; do
+            if [ -n "${!v:-}" ]; then echo "::error::$v is set after the action"; exit 1; fi
+          done
+
+      - name: npm default registry is still npmjs
+        run: test "$(npm config get registry)" = "https://registry.npmjs.org/"
+
+      - name: npm install from CodeArtifact
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir npm-check && cd npm-check
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund @class-fnds/cdk-constructs@13.2.4
+          npm ls @class-fnds/cdk-constructs
+          # Public dependencies come from npmjs, ours from CodeArtifact.
+          grep -q '"resolved": "https://${{ steps.codeartifact.outputs.registry-host }}/npm/fnds/@class-fnds/cdk-constructs' package-lock.json
+          grep -q '"resolved": "https://registry.npmjs.org/aws-cdk-lib/' package-lock.json
+
+      - name: uv sync from CodeArtifact
+        working-directory: ${{ runner.temp }}
+        env:
+          PYPI_INDEX_URL: ${{ steps.codeartifact.outputs.pypi-index-url }}
+        run: |
+          mkdir uv-check && cd uv-check
+          cat >pyproject.toml <<TOML
+          [project]
+          name = "integration"
+          version = "0"
+          requires-python = ">=3.12"
+          dependencies = ["class-fnds.cdk-constructs==13.2.4"]
+
+          [[tool.uv.index]]
+          name = "class-fnds"
+          url = "$PYPI_INDEX_URL"
+          explicit = true
+
+          [tool.uv.sources]
+          class-fnds-cdk-constructs = { index = "class-fnds" }
+          TOML
+          uv sync --python 3.12
+          grep -A2 'name = "class-fnds-cdk-constructs"' uv.lock | grep -q 'codeartifact'
+          grep -A2 'name = "aws-cdk-lib"' uv.lock | grep -q 'pypi.org'
+
+  cd:
+    needs: [test, integration]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: 1.16
+          cache: false
+
+      - name: Next tag info
+        id: tag
+        run: |
+          go install github.com/caarlos0/svu@v1.5.0
+          next=$(svu next --pattern 'v*.*.*')
+          current=$(svu current --pattern 'v*.*.*')
+          echo "current: $current"
+          echo "next:    $next"
+          if [ "$current" = "v0.0.0" ]; then
+            # v1.0.0 is seeded by hand (see README); never auto-release v0.x.
+            echo "::notice::No release tag yet; seed v1.0.0 by hand"
+            make=0
+          elif [ "$next" = "$current" ]; then make=0; else make=1; fi
+          echo "make=$make" >> "$GITHUB_OUTPUT"
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "${next#v}" > VERSION
+
+      - name: Version
+        id: version
+        if: steps.tag.outputs.make == '1'
+        uses: Class-Foundations/gh-action-version-cat@v3
+
+      - name: Create GitHub release
+        if: steps.tag.outputs.make == '1'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create ${{ steps.version.outputs.version }} \
+            --title ${{ steps.version.outputs.version }} \
+            --target ${{ github.sha }}
+
+      - name: Checkout ${{ steps.version.outputs.version }}
+        if: steps.tag.outputs.make == '1'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.version.outputs.version }}
+          fetch-depth: 0
+
+      # https://github.com/actions/toolkit/blob/master/docs/action-versioning.md
+      - name: Tag and Push v${{ steps.version.outputs.major }}
+        if: steps.tag.outputs.make == '1'
+        run: |
+          git tag -fa v${{ steps.version.outputs.major }} -m "Update v${{ steps.version.outputs.major }} tag"
+          git push origin v${{ steps.version.outputs.major }} --force

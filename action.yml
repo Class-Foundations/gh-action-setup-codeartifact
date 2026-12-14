@@ -1,0 +1,114 @@
+name: Setup CodeArtifact
+description: >-
+  Get a short-lived AWS CodeArtifact token through GitHub OIDC and write scoped
+  npm and netrc (uv/pip) configuration for it. Public packages keep coming from
+  registry.npmjs.org and pypi.org.
+author: Class Foundations
+
+inputs:
+  role-to-assume:
+    description: >-
+      IAM role to assume through GitHub OIDC. Leave empty to use credentials
+      already present in the job.
+    required: false
+    default: arn:aws:iam::146358809099:role/github-actions-codeartifact-read
+  aws-region:
+    description: Region of the CodeArtifact domain (not necessarily the job's region).
+    required: false
+    default: us-east-1
+  domain:
+    description: CodeArtifact domain.
+    required: false
+    default: classedu
+  domain-owner:
+    description: Account ID that owns the domain.
+    required: false
+    default: '146358809099'
+  repository:
+    description: CodeArtifact repository.
+    required: false
+    default: fnds
+  duration-seconds:
+    description: Token lifetime in seconds, 900 to 43200.
+    required: false
+    default: '3600'
+  npm:
+    description: Configure npm (scoped registry lines in ~/.npmrc).
+    required: false
+    default: 'true'
+  npm-scopes:
+    description: Comma-separated npm scopes to route to CodeArtifact.
+    required: false
+    default: '@class-fnds'
+  python:
+    description: Configure Python (a ~/.netrc entry, read by uv and pip).
+    required: false
+    default: 'true'
+  uv-index-name:
+    description: >-
+      Optional uv index name. Also exports UV_INDEX_<NAME>_USERNAME and
+      UV_INDEX_<NAME>_PASSWORD to the job environment.
+    required: false
+    default: ''
+
+outputs:
+  registry-host:
+    description: CodeArtifact host name.
+    value: ${{ steps.setup.outputs.registry-host }}
+  npm-registry-url:
+    description: npm registry URL (with trailing slash).
+    value: ${{ steps.setup.outputs.npm-registry-url }}
+  pypi-index-url:
+    description: PyPI simple index URL.
+    value: ${{ steps.setup.outputs.pypi-index-url }}
+  token-expiration:
+    description: When the token expires.
+    value: ${{ steps.setup.outputs.token-expiration }}
+
+runs:
+  using: composite
+  steps:
+    # Credentials go to step outputs only, never to the job environment, so
+    # the caller's later steps don't hold pipelines-account credentials.
+    - name: Assume CodeArtifact read role
+      id: creds
+      if: inputs.role-to-assume != ''
+      uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      with:
+        role-to-assume: ${{ inputs.role-to-assume }}
+        aws-region: ${{ inputs.aws-region }}
+        role-session-name: gh-setup-codeartifact-${{ github.run_id }}-${{ github.run_attempt }}
+        output-credentials: true
+        output-env-credentials: false
+
+    - name: Configure package managers
+      id: setup
+      shell: bash
+      env:
+        CA_ASSUMED_ACCESS_KEY_ID: ${{ steps.creds.outputs.aws-access-key-id }}
+        CA_ASSUMED_SECRET_ACCESS_KEY: ${{ steps.creds.outputs.aws-secret-access-key }}
+        CA_ASSUMED_SESSION_TOKEN: ${{ steps.creds.outputs.aws-session-token }}
+        CODEARTIFACT_REGION: ${{ inputs.aws-region }}
+        CODEARTIFACT_DOMAIN: ${{ inputs.domain }}
+        CODEARTIFACT_DOMAIN_OWNER: ${{ inputs.domain-owner }}
+        CODEARTIFACT_REPOSITORY: ${{ inputs.repository }}
+        CODEARTIFACT_DURATION_SECONDS: ${{ inputs.duration-seconds }}
+        CODEARTIFACT_NPM: ${{ inputs.npm }}
+        CODEARTIFACT_NPM_SCOPES: ${{ inputs.npm-scopes }}
+        CODEARTIFACT_PYTHON: ${{ inputs.python }}
+        CODEARTIFACT_UV_INDEX_NAME: ${{ inputs.uv-index-name }}
+      run: |
+        # Use the assumed-role credentials for this step only. When no role
+        # was assumed, the job's own credentials are left as they are.
+        if [ -n "$CA_ASSUMED_ACCESS_KEY_ID" ]; then
+          export AWS_ACCESS_KEY_ID="$CA_ASSUMED_ACCESS_KEY_ID"
+          export AWS_SECRET_ACCESS_KEY="$CA_ASSUMED_SECRET_ACCESS_KEY"
+          export AWS_SESSION_TOKEN="$CA_ASSUMED_SESSION_TOKEN"
+          unset AWS_PROFILE
+        fi
+        unset CA_ASSUMED_ACCESS_KEY_ID CA_ASSUMED_SECRET_ACCESS_KEY CA_ASSUMED_SESSION_TOKEN
+        "$GITHUB_ACTION_PATH/setup.sh"
+
+branding:
+  icon: package
+  color: orange
