@@ -115,7 +115,7 @@ CI (`.github/workflows/cd.yaml`) runs the unit tests on every PR. The `integrati
 Merges to `main` are released by [svu](https://github.com/caarlos0/svu) from conventional commit messages. The CD job creates the GitHub release and moves the floating major tag (`v1`).
 
 - **The first release is seeded by hand.** Before any tag exists, svu would start at v0.x, so the CD job skips the release. Tag `v1.0.0` and `v1` on the first green `main` commit and create the v1.0.0 GitHub release; svu carries on from there.
-- **Tag ruleset.** A repository ruleset blocks deleting `v*` tags and updating full-version tags. `v1` is also update-protected, because CodeBuild clones it unpinned; the CD job's identity is a bypass actor so it can still move `v1`.
+- **Tag rulesets.** Repository rulesets block deleting `v*` tags and updating full-version tags. `v1` is also update-protected, because CodeBuild clones it unpinned. The `GITHUB_TOKEN` can't be a ruleset bypass actor, so the CD job moves `v1` with a GitHub App token (`vars.GH_APP_TOKEN_CLIENT_ID`, `secrets.GH_APP_TOKEN_PRIVATE_KEY`), and that App is the major-tag ruleset's only bypass actor.
 
 This repo is public: keep it free of secrets. Account IDs and role names are not secret.
 
