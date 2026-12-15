@@ -8,6 +8,11 @@ SCRIPT="$BATS_TEST_DIRNAME/../setup.sh"
 TOKEN="stub-token-Zk9xQ2"
 HOST="classedu-146358809099.d.codeartifact.us-east-1.amazonaws.com"
 
+# Octal permission bits of each file, one per line (GNU stat, then BSD stat).
+file_modes() {
+  stat -c '%a' "$@" 2>/dev/null || stat -f '%Lp' "$@"
+}
+
 setup() {
   TEST_TMP="$(mktemp -d)"
   export HOME="$TEST_TMP/home"
@@ -45,7 +50,7 @@ OUT
 @test "files are created private (mode 600)" {
   run "$SCRIPT"
   assert_success
-  run stat -c '%a' "$HOME/.npmrc" "$HOME/.netrc"
+  run file_modes "$HOME/.npmrc" "$HOME/.netrc"
   assert_output - <<OUT
 600
 600
@@ -155,7 +160,7 @@ OUT
 machine github.com login me password keep-me
 machine $HOST login aws password $TOKEN
 OUT
-  run stat -c '%a' "$HOME/.npmrc"
+  run file_modes "$HOME/.npmrc"
   assert_output "640"
 }
 
