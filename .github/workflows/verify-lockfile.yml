@@ -1,0 +1,27 @@
+---
+name: Verify Actions Lockfile
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read # for actions/checkout to fetch code
+
+jobs:
+  verify:
+    name: Verify actions.lock
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify lockfile
+        uses: github/gh-actions-lock@verify/v0.5.1
+        with:
+          args: --verify-local --ignore-local-actions
