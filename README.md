@@ -93,7 +93,7 @@ Re-run it when the token expires (at most every 12 hours).
 
 This needs an SSO permission set that allows `codeartifact:GetAuthorizationToken`, `codeartifact:GetRepositoryEndpoint`, `codeartifact:ReadFromRepository` and `sts:GetServiceBearerToken`. The domain and repository policies already admit every account in the Class and ClassEDU organizations.
 
-No engineer-facing role is confirmed to work yet. Even collab-pipelines `PipelineAdmin` lacks `sts:GetServiceBearerToken`, so it can't get a token; admin roles such as `SuperAdmin` can. A read-only SSO role for all engineers is requested from DevOps in COPS-3669. Update the profile name above once it exists.
+The `collab-pipelines` profile is the `PipelineAdmin` permission set, which most developers have. It is being extended to allow this (COPS-3669). Until then it lacks `sts:GetServiceBearerToken` and can't get a token.
 
 ### npm and CodeArtifact
 
