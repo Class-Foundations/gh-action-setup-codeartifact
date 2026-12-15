@@ -33,13 +33,11 @@ jobs:
         run: make
 
   # Real OIDC install against CodeArtifact. Fork PRs get no id-token, so they
-  # skip it. Set the repository variable CODEARTIFACT_INTEGRATION to true once
-  # the registry is deployed and holds cdk-constructs 13.2.4.
+  # skip it.
   integration:
     if: >-
-      vars.CODEARTIFACT_INTEGRATION == 'true' &&
-      (github.event_name == 'push' ||
-       github.event.pull_request.head.repo.full_name == github.repository)
+      github.event_name == 'push' ||
+      github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read

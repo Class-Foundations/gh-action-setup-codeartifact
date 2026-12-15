@@ -108,7 +108,7 @@ shellcheck setup.sh
 
 The tests put a stub `aws` on `PATH` and set `HOME` to a temporary directory.
 
-CI (`.github/workflows/cd.yaml`) runs the unit tests on every PR. The `integration` job does a real OIDC install of `@class-fnds/cdk-constructs` and `class-fnds-cdk-constructs` 13.2.4. It runs only when the repository variable `CODEARTIFACT_INTEGRATION` is `true` (set it once the registry is deployed and 13.2.4 is published), and only for pushes and same-repo PRs.
+CI (`.github/workflows/cd.yaml`) runs the unit tests on every PR. The `integration` job does a real OIDC install of `@class-fnds/cdk-constructs` and `class-fnds-cdk-constructs` 13.2.4. It runs for pushes and same-repo PRs; fork PRs get no OIDC token and skip it.
 
 ## Releases
 
