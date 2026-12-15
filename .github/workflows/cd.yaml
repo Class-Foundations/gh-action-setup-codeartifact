@@ -56,7 +56,7 @@ jobs:
 
       - name: Run action
         id: codeartifact
-        uses: ./
+        uses: $/
 
       - name: No AWS credentials in the job environment
         run: |
