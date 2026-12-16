@@ -138,6 +138,17 @@ jobs:
           echo "next=$next" >> "$GITHUB_OUTPUT"
           echo "${next#v}" > VERSION
 
+      # The tag ruleset lets only this GitHub App move major tags (v1); the
+      # GITHUB_TOKEN can't be a ruleset bypass actor. Minted before the release
+      # is created, so a missing App credential fails before anything is released.
+      - name: Generate GitHub App token
+        id: app_token
+        if: steps.tag.outputs.make == '1'
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ vars.GH_APP_TOKEN_CLIENT_ID }}
+          private-key: ${{ secrets.GH_APP_TOKEN_PRIVATE_KEY }}
+
       - name: Version
         id: version
         if: steps.tag.outputs.make == '1'
@@ -158,10 +169,15 @@ jobs:
         with:
           ref: ${{ steps.version.outputs.version }}
           fetch-depth: 0
+          token: ${{ steps.app_token.outputs.token }}
 
       # https://github.com/actions/toolkit/blob/master/docs/action-versioning.md
       - name: Tag and Push v${{ steps.version.outputs.major }}
         if: steps.tag.outputs.make == '1'
+        env:
+          # Overrides the workflow-level GIT_COMMITTER_* so the tagger is the App.
+          GIT_COMMITTER_NAME: ${{ steps.app_token.outputs.app-slug }}[bot]
+          GIT_COMMITTER_EMAIL: ${{ steps.app_token.outputs.app-slug }}[bot]@users.noreply.github.com
         run: |
           git tag -fa v${{ steps.version.outputs.major }} -m "Update v${{ steps.version.outputs.major }} tag"
           git push origin v${{ steps.version.outputs.major }} --force
