@@ -93,7 +93,7 @@ Re-run it when the token expires (at most every 12 hours).
 
 This needs an SSO permission set that allows `codeartifact:GetAuthorizationToken`, `codeartifact:GetRepositoryEndpoint`, `codeartifact:ReadFromRepository` and `sts:GetServiceBearerToken`. The domain and repository policies already admit every account in the Class and ClassEDU organizations.
 
-The `collab-pipelines` profile is the `PipelineAdmin` permission set, which most developers have. It is being extended to allow this (COPS-3669). Until then it lacks `sts:GetServiceBearerToken` and can't get a token.
+Use the `collab-pipelines` profile (the `PipelineAdmin` permission set), which most developers have. It has allowed this since 18 Dec 2026 (COPS-3669).
 
 ### npm and CodeArtifact
 
