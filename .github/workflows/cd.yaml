@@ -144,7 +144,7 @@ jobs:
       - name: Generate GitHub App token
         id: app_token
         if: steps.tag.outputs.make == '1'
-        uses: actions/create-github-app-token@v3.4.0
+        uses: actions/create-github-app-token@v3.5.0
         with:
           client-id: ${{ vars.GH_APP_TOKEN_CLIENT_ID }}
           private-key: ${{ secrets.GH_APP_TOKEN_PRIVATE_KEY }}
@@ -152,7 +152,7 @@ jobs:
       - name: Version
         id: version
         if: steps.tag.outputs.make == '1'
-        uses: Class-Foundations/gh-action-version-cat@v3.0.6
+        uses: Class-Foundations/gh-action-version-cat@v3.0.7
 
       - name: Create GitHub release
         if: steps.tag.outputs.make == '1'
